@@ -4,7 +4,7 @@ Excel からの貼り付け / Excel ファイル / CSV の値からヒストグ�
 
 ## ダウンロード
 [Actions](../../actions) の最新ビルドの「Artifacts」から `HistogramTool-windows` をダウンロードしてください。
-`v1.0.0` のようなタグを付けて push すると、[Releases](../../releases) にも exe が公開されます。
+GitHub の [Releases](../../releases) で新しいリリースを公開すると、exe が自動で添付されます。
 
 ## ローカルで実行
 ```
