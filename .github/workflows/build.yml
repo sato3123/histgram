@@ -37,6 +37,17 @@ jobs:
         run: |
           python tests/smoke_test.py
 
+      - name: Launch exe test
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP\selftest.txt"
+          $env:HISTOGRAM_SELFTEST = $out
+          $p = Start-Process dist\HistogramTool.exe -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Error "exe did not finish in 90s"; exit 1 }
+          Get-ChildItem dist -Filter *.log | ForEach-Object { Get-Content $_.FullName }
+          if (-not (Test-Path $out)) { Write-Error "exe failed to start (exit code $($p.ExitCode))"; exit 1 }
+          "exe launched OK (exit $($p.ExitCode))"
+
       - uses: actions/upload-artifact@v4
         with:
           name: HistogramTool-windows

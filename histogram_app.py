@@ -652,5 +652,45 @@ class App(tk.Tk):
                 subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", path])
 
 
+def _log_path():
+    import sys, tempfile
+    base = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+    for d in (base, tempfile.gettempdir()):
+        try:
+            p = os.path.join(d, "HistogramTool_error.log")
+            open(p, "a").close()
+            return p
+        except OSError:
+            continue
+    return None
+
+
+def main():
+    import sys, traceback
+    try:
+        app = App()
+        # 動作確認用: 起動して数秒後に自動終了し OK を書き出す
+        if os.environ.get("HISTOGRAM_SELFTEST"):
+            def done():
+                with open(os.environ["HISTOGRAM_SELFTEST"], "w") as f:
+                    f.write("OK")
+                app.destroy()
+            app.after(3000, done)
+        app.mainloop()
+    except Exception:
+        msg = traceback.format_exc()
+        p = _log_path()
+        if p:
+            with open(p, "a", encoding="utf-8") as f:
+                f.write(msg + "\n")
+        try:
+            r = tk.Tk(); r.withdraw()
+            messagebox.showerror("起動エラー", f"起動に失敗しました。\n\n{msg[-800:]}\n\nログ: {p}")
+            r.destroy()
+        except Exception:
+            pass
+        sys.exit(1)
+
+
 if __name__ == "__main__":
-    App().mainloop()
+    main()
