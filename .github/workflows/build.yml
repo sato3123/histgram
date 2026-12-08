@@ -70,6 +70,10 @@ jobs:
           "== launcher =="; $sig | Where-Object File -like "*HistogramTool.exe" | Format-Table -AutoSize | Out-String -Width 300
           "== summary =="; $sig | Group-Object Status, Signer | Select-Object Count, Name | Format-Table -AutoSize | Out-String -Width 300
           "== unsigned =="; $sig | Where-Object Status -ne Valid | Select-Object -ExpandProperty File
+          $sum = ($sig | Group-Object Status, Signer | ForEach-Object { "$($_.Count) x $($_.Name)" }) -join " | "
+          echo "::notice title=Signatures::$sum"
+          $uns = ($sig | Where-Object Status -ne Valid | ForEach-Object { Split-Path $_.File -Leaf }) -join ", "
+          echo "::notice title=Unsigned::$uns"
           if (($sig | Where-Object File -like "*HistogramTool.exe").Status -ne "Valid") { Write-Error "launcher is not validly signed"; exit 1 }
 
       - name: Launch test (no system Python on PATH)
@@ -83,6 +87,15 @@ jobs:
           Get-ChildItem HistogramTool -Filter *.log | ForEach-Object { Get-Content $_.FullName }
           if (-not (Test-Path $out)) { Write-Error "app failed to start (exit $($p.ExitCode))"; exit 1 }
           "launched OK"
+
+      - name: Diagnose launch failure
+        if: failure()
+        run: |
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          $o = & HistogramTool\python.exe -c "import sys; print(sys.executable, sys.path); import tkinter; r=tkinter.Tk(); r.destroy(); print('tk ok'); import histogram_launch; import histogram_app; print('app import ok')" 2>&1 | Out-String
+          $o = $o -replace "`r?`n", " %0A "
+          echo "::error title=Diagnose::$o"
+          Get-ChildItem HistogramTool -Filter *.log | ForEach-Object { $c = (Get-Content $_.FullName -Raw) -replace "`r?`n", " %0A "; echo "::error title=Log::$c" }
 
       - name: Zip
         run: Compress-Archive HistogramTool HistogramTool-portable.zip
