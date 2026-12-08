@@ -36,16 +36,22 @@ jobs:
           Invoke-WebRequest "https://www.python.org/ftp/python/$ver/python-$ver-embed-amd64.zip" -OutFile embed.zip
           Expand-Archive embed.zip $pkg
 
-          # tkinter (embeddable 版には含まれないため公式インストール版から追加)
-          Copy-Item "$base\DLLs\_tkinter.pyd","$base\DLLs\tcl86t.dll","$base\DLLs\tk86t.dll" $pkg
-          Copy-Item "$base\tcl" "$pkg\tcl" -Recurse
+          # tkinter (embeddable 版に無いため python.org 公式の tcltk.msi から展開)
+          Invoke-WebRequest "https://www.python.org/ftp/python/$ver/amd64/tcltk.msi" -OutFile tcltk.msi
+          $tk = "$env:RUNNER_TEMP\tcltk"
+          Start-Process msiexec -ArgumentList "/a `"$((Resolve-Path tcltk.msi).Path)`" /qn TARGETDIR=`"$tk`"" -Wait
+          Get-ChildItem $tk -Recurse -Depth 1 | Select-Object -ExpandProperty FullName
+          Copy-Item "$tk\DLLs\*" $pkg
+          Copy-Item "$tk\tcl" "$pkg\tcl" -Recurse
           $sp = "$pkg\Lib\site-packages"
           New-Item -ItemType Directory -Force $sp | Out-Null
-          Copy-Item "$base\Lib\tkinter" "$sp\tkinter" -Recurse
+          Copy-Item "$tk\Lib\tkinter" "$sp\tkinter" -Recurse
+          Remove-Item "$sp\tkinter\test" -Recurse -Force -ErrorAction SilentlyContinue
 
           # ライブラリ (公式 wheel をそのまま展開)
           python -m pip install --only-binary=:all: --target $sp matplotlib numpy openpyxl python-pptx
           Get-ChildItem $sp -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+          Remove-Item "$sp\bin" -Recurse -Force -ErrorAction SilentlyContinue   # f2py.exe など不要な署名なし exe
 
           # アプリ本体と起動フック
           Copy-Item histogram_app.py $pkg
